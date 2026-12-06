@@ -93,7 +93,7 @@
 			"availableTitle": "LeadCut {{version}} 可更新。",
 			"availableGenericTitle": "有可用更新。"
 		},
-		"preparing": "正在准备录制",
+		"preparing": "正在整理录制素材",
 		"startingCapture": "正在启动采集",
 		"recoveringCapture": "正在恢复录制",
 		"stoppingCapture": "正在停止采集",

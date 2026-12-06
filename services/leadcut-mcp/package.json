@@ -1,6 +1,6 @@
 {
   "name": "leadcut-mcp",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "type": "module",
   "description": "Local MCP for LeadCut sequence editing, zooms, captions and media analysis.",

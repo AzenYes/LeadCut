@@ -1,9 +1,16 @@
 import { expect, test } from "@playwright/test";
+import enLaunch from "../../src/i18n/locales/en/launch.json" with { type: "json" };
+import zhLaunch from "../../src/i18n/locales/zh-CN/launch.json" with { type: "json" };
+import { LOCALE_STORAGE_KEY } from "../../src/lib/storageKeys";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
 for (const mode of ["native", "fallback", "cancel during setup", "cancel during native startup", "cancel after native pause", "zero-delay cancel"]) {
 	test(`countdown starts before slow preparation: ${mode}`, async ({ page }) => {
-		if (mode === "native") test.setTimeout(55_000);
+		const controls = mode === "native" ? zhLaunch.recording : enLaunch.recording;
+		if (mode === "native") {
+			test.setTimeout(55_000);
+			await page.addInitScript(key => localStorage.setItem(key, "zh-CN"), LOCALE_STORAGE_KEY);
+		}
 		await installDesktopBridge(page);
 		await installDesktopBridgeOverrides(page, (startupMode) => {
 			const success = async () => ({ success: true });
@@ -107,11 +114,11 @@ for (const mode of ["native", "fallback", "cancel during setup", "cancel during 
 			);
 		}, mode);
 		await page.goto("/?windowType=hud-overlay");
-		const speaker = page.getByRole("button", { name: "Disable system audio", exact: true });
+		const speaker = page.getByRole("button", { name: controls.disableSystemAudio, exact: true });
 		await expect(speaker).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
 		await speaker.click();
 		await expect(page.locator("html")).toHaveAttribute("data-saved-system-audio", "false");
-		await page.getByRole("button", { name: "Enable system audio", exact: true }).click();
+		await page.getByRole("button", { name: controls.enableSystemAudio, exact: true }).click();
 		await expect(page.locator("html")).toHaveAttribute("data-saved-system-audio", "true");
 		await page.evaluate((mode) => {
 			document.documentElement.dataset.delaySetup = "true";
@@ -119,7 +126,7 @@ for (const mode of ["native", "fallback", "cancel during setup", "cancel during 
 			if (mode === "cancel during native startup" || mode === "zero-delay cancel")
 				document.documentElement.dataset.delayNative = "true";
 		}, mode);
-		await page.getByRole("button", { name: "Record", exact: true }).click();
+		await page.getByRole("button", { name: controls.record, exact: true }).click();
 		if (mode === "zero-delay cancel") {
 			await expect(page.getByRole("status").filter({ hasText: "Starting capture" })).toBeVisible();
 			await page.evaluate(() => window.dispatchEvent(new Event("test-release-setup")));
@@ -156,25 +163,25 @@ for (const mode of ["native", "fallback", "cancel during setup", "cancel during 
 				await expect(page.locator("html")).not.toHaveAttribute("data-native-resumed");
 			} else {
 				await page.evaluate(() => window.dispatchEvent(new Event("test-finish-countdown")));
-				await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+				await expect(page.getByRole("button", { name: controls.stop, exact: true })).toBeVisible();
 				await expect(page.locator("html")).toHaveAttribute("data-native-resumed", "true");
-				await page.getByRole("button", { name: "Stop", exact: true }).click();
+				await page.getByRole("button", { name: controls.stop, exact: true }).click();
 				const task = page.locator("[data-background-task]");
-				await expect(task.getByRole("status")).toHaveText("Stopping capture");
+				await expect(task.getByRole("status")).toHaveText("正在停止采集");
 				await page.evaluate(() => window.dispatchEvent(new CustomEvent("test-recording-finalization", { detail: { stage: "saving" } })));
-				await expect(task.getByRole("status")).toHaveText("Saving recording");
-				const reveal = task.getByRole("button", { name: /Show recording in folder/ });
+				await expect(task.getByRole("status")).toHaveText("正在保存录制");
+				const reveal = task.getByRole("button", { name: /在文件夹中显示录制/ });
 				await expect(task.locator("time")).toHaveAttribute("datetime", /^PT[2-9]\dS$/, { timeout: 25_000 });
 				await expect(reveal).toHaveCount(0);
 				await page.evaluate(() => window.dispatchEvent(new CustomEvent("test-recording-finalization", {
 					detail: { stage: "preparing", savedPath: "/recordings/saved.mp4" },
 				})));
-				await expect(task.getByRole("status")).toHaveText("Preparing recording");
-				await expect(reveal).toHaveText("Recording saved at /recordings/saved.mp4");
+				await expect(task.getByRole("status")).toHaveText("正在整理录制素材");
+				await expect(reveal).toHaveText("录制文件已保存在 /recordings/saved.mp4");
 				await reveal.click();
 				await expect(page.locator("html")).toHaveAttribute("data-revealed", "/recordings/saved.mp4");
 				await page.evaluate(() => window.dispatchEvent(new Event("test-release-stop")));
-				await expect(task.getByRole("status")).toHaveText("Opening the editor");
+				await expect(task.getByRole("status")).toHaveText("正在打开编辑器");
 				await page.evaluate(() => window.dispatchEvent(new Event("test-release-editor")));
 				await expect(page.locator("html")).toHaveAttribute("data-editor-opened", "true");
 				await expect(task).toHaveCount(0);
